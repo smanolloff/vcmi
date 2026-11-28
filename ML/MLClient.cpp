@@ -663,6 +663,29 @@ namespace ML {
 		std::vector<std::byte> clientRng;
 	};
 
+	static void beginDecisionRollout(CGameHandler & server, CServerHandler & handler, const DecisionCheckpoint & saved)
+	{
+		auto & clientLoop = handler.getNetworkHandler().getContext();
+		server.mlplugin->beginRollout(saved.battleID, [&handler, &clientLoop, id = saved.battleID, color = saved.player, session = saved.clientState](RolloutResult outcome) {
+			boost::asio::post(clientLoop, [&handler, id, color, session, outcome] {
+				std::shared_ptr<CBattleGameInterface> controller;
+				{
+					std::unique_lock<std::mutex> interfaceLock;
+					if(ENGINE)
+						interfaceLock = std::unique_lock<std::mutex>(ENGINE->interfaceMutex);
+					if(!handler.client || session.lock() != handler.client->gameStatePtr() || !handler.client->gameState().getBattle(id))
+						return;
+					controller = handler.client->battleints.at(color);
+				}
+				BattleResult result;
+				result.battleID = id;
+				result.result = outcome.result;
+				result.winner = outcome.winner;
+				controller->battleRolloutEnded(result);
+			});
+		});
+	}
+
 	std::shared_ptr<const DecisionCheckpoint> checkpoint(int player)
 	{
 		if(!headless || !GAME)
@@ -700,27 +723,9 @@ namespace ML {
 		rng.oser & CRandomGenerator::getDefault();
 		saved->clientRng = rng.extractBuffer();
 
-		auto & clientLoop = handler.getNetworkHandler().getContext();
-		handler.runOnLocalGameServer([saved, &handler, &clientLoop](CGameHandler & server) {
+		handler.runOnLocalGameServer([saved, &handler](CGameHandler & server) {
 			saved->serverBattle = server.mlplugin->captureCheckpoint(saved->battleID);
-			server.mlplugin->beginRollout(saved->battleID, [&handler, &clientLoop, id = saved->battleID, color = saved->player, session = saved->clientState](RolloutResult outcome) {
-				boost::asio::post(clientLoop, [&handler, id, color, session, outcome] {
-					std::shared_ptr<CBattleGameInterface> controller;
-					{
-						std::unique_lock<std::mutex> interfaceLock;
-						if(ENGINE)
-							interfaceLock = std::unique_lock<std::mutex>(ENGINE->interfaceMutex);
-						if(!handler.client || session.lock() != handler.client->gameStatePtr() || !handler.client->gameState().getBattle(id))
-							return;
-						controller = handler.client->battleints.at(color);
-					}
-					BattleResult result;
-					result.battleID = id;
-					result.result = outcome.result;
-					result.winner = outcome.winner;
-					controller->battleRolloutEnded(result);
-				});
-			});
+			beginDecisionRollout(server, handler, *saved);
 		});
 		return saved;
 	}
@@ -732,11 +737,15 @@ namespace ML {
 			|| !handler.client->gameState().getBattle(saved->battleID))
 			throw std::logic_error("Checkpoint does not belong to the current decision session");
 
-		handler.runOnLocalGameServer([saved, finish](CGameHandler & server) {
+		handler.runOnLocalGameServer([saved, finish, &handler](CGameHandler & server) {
 			if(finish)
 				server.mlplugin->finishRollout(*saved->serverBattle);
 			else
+			{
 				server.mlplugin->restore(*saved->serverBattle);
+				// A nested checkpoint may have installed a different controller's terminal callback.
+				beginDecisionRollout(server, handler, *saved);
+			}
 		});
 
 		// The active callback still holds stack references. Replace stacks only after it returns.
