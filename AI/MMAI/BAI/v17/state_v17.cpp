@@ -173,6 +173,22 @@ namespace
 					tmp = G.size<E::Unit_BlockedBy_Action>();
 					std::cout << tmp << " EDGE_UNIT_BLOCKED_BY_ACTION\n";
 					break;
+				case ET::EDGE_HEX_STOPS_UNIT:
+					tmp = G.size<E::Hex_Stops_Unit>();
+					std::cout << tmp << " EDGE_HEX_STOPS_UNIT\n";
+					break;
+				case ET::EDGE_UNIT_IS_STOPPED_BY_HEX:
+					tmp = G.size<E::Unit_IsStoppedBy_Hex>();
+					std::cout << tmp << " EDGE_UNIT_IS_STOPPED_BY_HEX\n";
+					break;
+				case ET::EDGE_HEX_DAMAGES_UNIT:
+					tmp = G.size<E::Hex_Damages_Unit>();
+					std::cout << tmp << " EDGE_HEX_DAMAGES_UNIT\n";
+					break;
+				case ET::EDGE_UNIT_IS_DAMAGED_BY_HEX:
+					tmp = G.size<E::Unit_IsDamagedBy_Hex>();
+					std::cout << tmp << " EDGE_UNIT_IS_DAMAGED_BY_HEX\n";
+					break;
 				case ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION:
 					tmp = G.size<E::Unit_BecomesMeleeThreatAfter_Action>();
 					std::cout << tmp << " EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION\n";
@@ -208,7 +224,7 @@ namespace
 				default:
 					throwf("Unexpected element type: %1%", i);
 			}
-			static_assert(static_cast<int>(ET::_count) == 35);
+			static_assert(static_cast<int>(ET::_count) == 39);
 			total += tmp;
 		}
 		std::cout << "  ---\n";
@@ -2027,11 +2043,15 @@ namespace
 				case ET::EDGE_UNIT_BLOCKS_UNIT:
 				case ET::EDGE_UNIT_OCCUPIES_HEX:
 				case ET::EDGE_HEX_OCCUPIED_BY_UNIT:
+				case ET::EDGE_HEX_STOPS_UNIT:
+				case ET::EDGE_UNIT_IS_STOPPED_BY_HEX:
+				case ET::EDGE_HEX_DAMAGES_UNIT:
+				case ET::EDGE_UNIT_IS_DAMAGED_BY_HEX:
 					break;
 				default:
 					throwf("Unexpected edge type: %1%", i);
 			}
-			static_assert(static_cast<int>(ET::_count) == 35);
+			static_assert(static_cast<int>(ET::_count) == 39);
 		}
 	};
 

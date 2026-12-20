@@ -1143,6 +1143,11 @@ void Verify(const State * state) // NOLINT(readability-function-cognitive-comple
 			case ET::EDGE_UNIT_BLOCKED_BY_ACTION:
 				Verify_EDGE_UNIT_BLOCKED_BY_ACTION(ctx);
 				break;
+			case ET::EDGE_HEX_STOPS_UNIT:
+			case ET::EDGE_UNIT_IS_STOPPED_BY_HEX:
+			case ET::EDGE_HEX_DAMAGES_UNIT:
+			case ET::EDGE_UNIT_IS_DAMAGED_BY_HEX:
+				break;
 			case ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION:
 				Verify_EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION(ctx);
 				break;
@@ -1194,7 +1199,7 @@ void Verify(const State * state) // NOLINT(readability-function-cognitive-comple
 				throwf("Unexpected ElementType: %1%", i);
 				break;
 		}
-		static_assert(static_cast<int>(S17::Graph::ElementType::_count) == 35);
+		static_assert(static_cast<int>(S17::Graph::ElementType::_count) == 39);
 	}
 }
 }

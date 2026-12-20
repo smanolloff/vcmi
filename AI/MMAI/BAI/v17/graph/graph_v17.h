@@ -24,9 +24,11 @@
 #include "BAI/v17/graph/edges/action_ends_at_hex_v17.h"
 #include "BAI/v17/graph/edges/generic_v17.h"
 #include "BAI/v17/graph/edges/hex_adjacent_hex_v17.h"
+#include "BAI/v17/graph/edges/hex_damages_unit_v17.h"
 #include "BAI/v17/graph/edges/hex_is_end_of_action_v17.h"
 #include "BAI/v17/graph/edges/unit_acts_before_unit_v17.h"
 #include "BAI/v17/graph/edges/unit_becomes_shoot_threat_after_action_v17.h"
+#include "BAI/v17/graph/edges/unit_is_damaged_by_hex_v17.h"
 #include "BAI/v17/graph/edges/unit_melee_dmg_unit_v17.h"
 #include "BAI/v17/graph/edges/unit_shoot_dmg_unit_v17.h"
 #include "BAI/v17/graph/node_store_v17.h"
@@ -83,6 +85,10 @@ namespace detail
 		EdgeStore<Edges::Hex_IsEndOf_Action>,
 		EdgeStore<Edges::Action_Blocks_Unit>,
 		EdgeStore<Edges::Unit_BlockedBy_Action>,
+		EdgeStore<Edges::Hex_Stops_Unit>,
+		EdgeStore<Edges::Unit_IsStoppedBy_Hex>,
+		EdgeStore<Edges::Hex_Damages_Unit>,
+		EdgeStore<Edges::Unit_IsDamagedBy_Hex>,
 		EdgeStore<Edges::Unit_BecomesMeleeThreatAfter_Action>,
 		EdgeStore<Edges::Unit_BecomesShootThreatAfter_Action>,
 		EdgeStore<Edges::Unit_IsMeleedBy_Action>,
@@ -466,6 +472,22 @@ private:
 				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_BLOCKED_BY_ACTION)).first == ET::NODE_UNIT);
 				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_BLOCKED_BY_ACTION)).second == ET::NODE_ACTION);
 				return std::forward<F>(f)(getStore<Edges::Unit_BlockedBy_Action>());
+			case ET::EDGE_HEX_STOPS_UNIT:
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_HEX_STOPS_UNIT)).first == ET::NODE_HEX);
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_HEX_STOPS_UNIT)).second == ET::NODE_UNIT);
+				return std::forward<F>(f)(getStore<Edges::Hex_Stops_Unit>());
+			case ET::EDGE_UNIT_IS_STOPPED_BY_HEX:
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_IS_STOPPED_BY_HEX)).first == ET::NODE_UNIT);
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_IS_STOPPED_BY_HEX)).second == ET::NODE_HEX);
+				return std::forward<F>(f)(getStore<Edges::Unit_IsStoppedBy_Hex>());
+			case ET::EDGE_HEX_DAMAGES_UNIT:
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_HEX_DAMAGES_UNIT)).first == ET::NODE_HEX);
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_HEX_DAMAGES_UNIT)).second == ET::NODE_UNIT);
+				return std::forward<F>(f)(getStore<Edges::Hex_Damages_Unit>());
+			case ET::EDGE_UNIT_IS_DAMAGED_BY_HEX:
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_IS_DAMAGED_BY_HEX)).first == ET::NODE_UNIT);
+				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_IS_DAMAGED_BY_HEX)).second == ET::NODE_HEX);
+				return std::forward<F>(f)(getStore<Edges::Unit_IsDamagedBy_Hex>());
 			case ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION:
 				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION)).first == ET::NODE_UNIT);
 				static_assert(std::get<2>(detail::GetEdgeType(ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION)).second == ET::NODE_ACTION);
@@ -501,7 +523,7 @@ private:
 			default:
 				throwf("Unexpected edge element type: %1%", EI(t));
 		}
-		static_assert(static_cast<int>(S17::Graph::ElementType::_count) == 35);
+		static_assert(static_cast<int>(S17::Graph::ElementType::_count) == 39);
 	}
 };
 }

@@ -58,6 +58,12 @@ enum class ElementType : uint8_t
 	EDGE_ACTION_BLOCKS_UNIT,
 	EDGE_UNIT_BLOCKED_BY_ACTION,
 
+	EDGE_HEX_STOPS_UNIT,
+	EDGE_UNIT_IS_STOPPED_BY_HEX,
+
+	EDGE_HEX_DAMAGES_UNIT,
+	EDGE_UNIT_IS_DAMAGED_BY_HEX,
+
 	// XXX: the below were originally reversed
 	// However, these edges are quite dense (can be thousands)
 	// and should be uni-directional
@@ -273,6 +279,21 @@ namespace EdgeAttributes
 	BLANK_ENUM_DEF(Action_Blocks_Unit);
 	BLANK_ENUM_DEF(Unit_BlockedBy_Action);
 
+	BLANK_ENUM_DEF(Hex_Stops_Unit);
+	BLANK_ENUM_DEF(Unit_IsStoppedBy_Hex);
+
+	enum class Hex_Damages_Unit : uint8_t
+	{
+		DMG_REL, // damage / unit's current HP
+		_count
+	};
+
+	enum class Unit_IsDamagedBy_Hex : uint8_t
+	{
+		DMG_REL, // damage / unit's current HP
+		_count
+	};
+
 	enum class Action_EndsAt_Hex : uint8_t
 	{
 		IS_REAR,
@@ -322,7 +343,7 @@ namespace EdgeAttributes
 	};
 
 	// # of nodes + # of edges
-	static_assert(static_cast<int>(ElementType::_count) == 5 + 30);
+	static_assert(static_cast<int>(ElementType::_count) == 5 + 34);
 };
 
 class INode

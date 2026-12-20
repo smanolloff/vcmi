@@ -290,6 +290,29 @@ GENERIC_EDGE_ENCODING_TRAITS(Action_By_Unit, EDGE_ACTION_BY_UNIT);
 GENERIC_EDGE_ENCODING_TRAITS(Unit_Has_Action, EDGE_UNIT_HAS_ACTION);
 GENERIC_EDGE_ENCODING_TRAITS(Action_Blocks_Unit, EDGE_ACTION_BLOCKS_UNIT);
 GENERIC_EDGE_ENCODING_TRAITS(Unit_BlockedBy_Action, EDGE_UNIT_BLOCKED_BY_ACTION);
+GENERIC_EDGE_ENCODING_TRAITS(Hex_Stops_Unit, EDGE_HEX_STOPS_UNIT);
+GENERIC_EDGE_ENCODING_TRAITS(Unit_IsStoppedBy_Hex, EDGE_UNIT_IS_STOPPED_BY_HEX);
+
+template<>
+struct EncodingTraits<Graph::EdgeAttributes::Hex_Damages_Unit> : detail::EncodingTraitsBase<Graph::EdgeAttributes::Hex_Damages_Unit>
+{
+	static constexpr auto element_type = Graph::ElementType::EDGE_HEX_DAMAGES_UNIT;
+	static constexpr std::string_view name = "Hex_Damages_Unit";
+	static constexpr encoding_type encoding = {
+		E4(A::DMG_REL, X::LIN, 1000),
+	};
+};
+
+template<>
+struct EncodingTraits<Graph::EdgeAttributes::Unit_IsDamagedBy_Hex> : detail::EncodingTraitsBase<Graph::EdgeAttributes::Unit_IsDamagedBy_Hex>
+{
+	static constexpr auto element_type = Graph::ElementType::EDGE_UNIT_IS_DAMAGED_BY_HEX;
+	static constexpr std::string_view name = "Unit_IsDamagedBy_Hex";
+	static constexpr encoding_type encoding = {
+		E4(A::DMG_REL, X::LIN, 1000),
+	};
+};
+
 GENERIC_EDGE_ENCODING_TRAITS(Unit_BecomesMeleeThreatAfter_Action, EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION);
 
 template<>
@@ -389,6 +412,10 @@ static_assert(EncodingIsValid<Graph::EdgeAttributes::Action_EndsAt_Hex>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Hex_IsEndOf_Action>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Action_Blocks_Unit>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_BlockedBy_Action>());
+static_assert(EncodingIsValid<Graph::EdgeAttributes::Hex_Stops_Unit>());
+static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_IsStoppedBy_Hex>());
+static_assert(EncodingIsValid<Graph::EdgeAttributes::Hex_Damages_Unit>());
+static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_IsDamagedBy_Hex>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_BecomesMeleeThreatAfter_Action>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_BecomesShootThreatAfter_Action>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_IsMeleedBy_Action>());
@@ -397,7 +424,7 @@ static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_BecomesMeleeTargetAfte
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Unit_BecomesShootTargetAfter_Action>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Hex_BecomesMeleeTargetAfter_Action>());
 static_assert(EncodingIsValid<Graph::EdgeAttributes::Hex_BecomesShootTargetAfter_Action>());
-static_assert(static_cast<int>(Graph::ElementType::_count) == 35);
+static_assert(static_cast<int>(Graph::ElementType::_count) == 39);
 
 using NodeType = std::tuple<Graph::ElementType, const char *, int>;
 
@@ -521,6 +548,26 @@ inline constexpr std::array EDGE_TYPES{
 			 Graph::ElementType::EDGE_UNIT_BLOCKED_BY_ACTION,
 			 "BlockedBy",			   {Graph::ElementType::NODE_UNIT, Graph::ElementType::NODE_ACTION},
 			 EncodedSize(EncodingTraits<Graph::EdgeAttributes::Unit_BlockedBy_Action>::encoding)
+	},
+	EdgeType{
+			 Graph::ElementType::EDGE_HEX_STOPS_UNIT,
+			 "Stops", {Graph::ElementType::NODE_HEX, Graph::ElementType::NODE_UNIT},
+			 EncodedSize(EncodingTraits<Graph::EdgeAttributes::Hex_Stops_Unit>::encoding)
+	},
+	EdgeType{
+			 Graph::ElementType::EDGE_UNIT_IS_STOPPED_BY_HEX,
+			 "IsStoppedBy", {Graph::ElementType::NODE_UNIT, Graph::ElementType::NODE_HEX},
+			 EncodedSize(EncodingTraits<Graph::EdgeAttributes::Unit_IsStoppedBy_Hex>::encoding)
+	},
+	EdgeType{
+			 Graph::ElementType::EDGE_HEX_DAMAGES_UNIT,
+			 "Damages", {Graph::ElementType::NODE_HEX, Graph::ElementType::NODE_UNIT},
+			 EncodedSize(EncodingTraits<Graph::EdgeAttributes::Hex_Damages_Unit>::encoding)
+	},
+	EdgeType{
+			 Graph::ElementType::EDGE_UNIT_IS_DAMAGED_BY_HEX,
+			 "IsDamagedBy", {Graph::ElementType::NODE_UNIT, Graph::ElementType::NODE_HEX},
+			 EncodedSize(EncodingTraits<Graph::EdgeAttributes::Unit_IsDamagedBy_Hex>::encoding)
 	},
 	EdgeType{
 			 Graph::ElementType::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION,
