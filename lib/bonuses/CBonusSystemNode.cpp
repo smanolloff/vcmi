@@ -525,8 +525,7 @@ void CBonusSystemNode::exportBonus(const std::shared_ptr<Bonus> & b)
 	{
 		propagateBonus(b, *this);
 	}
-	// Initialization can export a local bonus again after addNewBonus already exported it.
-	else if(!vstd::contains(bonuses, b))
+	else
 	{
 		bonuses.push_back(b);
 		nodeHasChanged();
