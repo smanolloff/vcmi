@@ -26,7 +26,7 @@
 #include "ML/model_wrappers/path.h"
 #include "MLClient.h"
 
-#include "user_agents/agent-v15.h"
+#include "user_agents/agent-v17.h"
 
 namespace po = boost::program_options;
 
@@ -353,7 +353,7 @@ namespace ML {
 
         if (leftAi == AI_MMAI_USER) {
             std::cout << "[PID " << getpid() << "] LEFT AI: USER\n";
-            leftModel = new UserAgents::AgentV15(benchmark, interactive, autorender, false, recordings);
+            leftModel = new UserAgents::AgentV17(benchmark, interactive, autorender, false, recordings);
             // prevent double render if both models are MMAI_USER
             autorender &= !headless;
         } else if (leftAi == AI_MMAI_MODEL) {
@@ -367,7 +367,7 @@ namespace ML {
 
         if (rightAi == AI_MMAI_USER) {
             std::cout << "[PID " << getpid() << "] RIGHT AI: USER\n";
-            rightModel = new UserAgents::AgentV15(benchmark, interactive, autorender, false, recordings);
+            rightModel = new UserAgents::AgentV17(benchmark, interactive, autorender, false, recordings);
         } else if (rightAi == AI_MMAI_MODEL) {
             std::cout << "[PID " << getpid() << "] RIGHT AI: MODEL: " << omap.at("right-model") << "\n";
             // BAI will load the actual model based on leftModel->getName()

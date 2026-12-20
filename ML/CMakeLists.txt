@@ -19,6 +19,8 @@ add_executable(mlclient-cli
   user_agents/base.h
   user_agents/agent-v15.cpp
   user_agents/agent-v15.h
+  user_agents/agent-v17.cpp
+  user_agents/agent-v17.h
 )
 
 add_dependencies(mlclient-cli mlclient)

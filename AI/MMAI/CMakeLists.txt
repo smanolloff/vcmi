@@ -98,6 +98,54 @@ set(MMAI_FILES
   BAI/v15/verify_v15.cpp
   BAI/v15/verify_v15.h
 
+  BAI/v17/BAI_v17.cpp
+  BAI/v17/BAI_v17.h
+  BAI/v17/nn_model_v17.h
+  BAI/v17/nn_model_v17.cpp
+  BAI/v17/attack_log_v17.h
+  BAI/v17/encoder_v17.h
+  BAI/v17/enum_flags_v17.h
+  BAI/v17/fastbfs_v17.h
+  BAI/v17/graph/edge_store_v17.h
+  BAI/v17/graph/edges/action_ends_at_hex_v17.h
+  BAI/v17/graph/edges/base_v17.h
+  BAI/v17/graph/edges/generic_v17.h
+  BAI/v17/graph/edges/hex_adjacent_hex_v17.h
+  BAI/v17/graph/edges/hex_becomes_shoot_target_after_action_v17.h
+  BAI/v17/graph/edges/hex_is_end_of_action_v17.h
+  BAI/v17/graph/edges/unit_acts_before_unit_v17.h
+  BAI/v17/graph/edges/unit_becomes_shoot_target_after_action_v17.h
+  BAI/v17/graph/edges/unit_becomes_shoot_threat_after_action_v17.h
+  BAI/v17/graph/edges/unit_is_meleed_by_action_v17.h
+  BAI/v17/graph/edges/unit_is_shot_by_action_v17.h
+  BAI/v17/graph/edges/unit_melee_dmg_unit_v17.cpp
+  BAI/v17/graph/edges/unit_melee_dmg_unit_v17.h
+  BAI/v17/graph/edges/unit_shoot_dmg_unit_v17.cpp
+  BAI/v17/graph/edges/unit_shoot_dmg_unit_v17.h
+  BAI/v17/graph/element_v17.h
+  BAI/v17/graph/graph_v17.cpp
+  BAI/v17/graph/graph_v17.h
+  BAI/v17/graph/node_store_v17.h
+  BAI/v17/graph/nodes/action_v17.h
+  BAI/v17/graph/nodes/base_v17.h
+  BAI/v17/graph/nodes/global_v17.cpp
+  BAI/v17/graph/nodes/global_v17.h
+  BAI/v17/graph/nodes/hex_v17.cpp
+  BAI/v17/graph/nodes/hex_v17.h
+  BAI/v17/graph/nodes/player_v17.cpp
+  BAI/v17/graph/nodes/player_v17.h
+  BAI/v17/graph/nodes/unit_v17.cpp
+  BAI/v17/graph/nodes/unit_v17.h
+  BAI/v17/graph/util_v17.h
+  BAI/v17/render_v17.cpp
+  BAI/v17/render_v17.h
+  BAI/v17/state_v17.cpp
+  BAI/v17/state_v17.h
+  BAI/v17/supplementary_data_v17.cpp
+  BAI/v17/supplementary_data_v17.h
+  BAI/v17/verify_v17.cpp
+  BAI/v17/verify_v17.h
+
   schema/base.h
   schema/schema.h
   schema/v13/constants.h
@@ -110,6 +158,12 @@ set(MMAI_FILES
   schema/v15/schema.h
   schema/v15/types.h
   schema/v15/util.h
+  schema/v17/constants.h
+  schema/v17/encoding.h
+  schema/v17/graph.h
+  schema/v17/schema.h
+  schema/v17/types.h
+  schema/v17/util.h
 
   MMAI.h
   StdInc.h

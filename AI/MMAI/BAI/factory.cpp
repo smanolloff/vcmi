@@ -18,6 +18,8 @@
 #include "BAI/v13/nn_model_v13.h"
 #include "BAI/v15/BAI_v15.h"
 #include "BAI/v15/nn_model_v15.h"
+#include "BAI/v17/BAI_v17.h"
+#include "BAI/v17/nn_model_v17.h"
 
 namespace MMAI::BAI
 {
@@ -104,6 +106,8 @@ std::shared_ptr<MMAI::Schema::IModel> CreateNNModel(const std::string & path, fl
 		return std::make_shared<V13::NNModel>(container, temperature, seed);
 	if(container->version == 15)
 		return std::make_shared<V15::NNModel>(container, temperature, seed);
+	if(container->version == 17)
+		return std::make_shared<V17::NNModel>(container, temperature, seed);
 	else
 		throw std::runtime_error("CreateNNModel: unsupported schema version: " + std::to_string(container->version));
 }
@@ -126,6 +130,8 @@ std::shared_ptr<CBattleGameInterface> CreateBAI(
 		return std::make_shared<V13::BAI>(model, version, env, cb, useHeroSpells);
 	else if(version == 15)
 		return std::make_shared<V15::BAI>(model, version, env, cb, fallbackValueThreshold, useCreatureSpells, useHeroSpells, enableTactics);
+	else if(version == 17)
+		return std::make_shared<V17::BAI>(model, version, env, cb, fallbackValueThreshold, useCreatureSpells, useHeroSpells, enableTactics);
 	else
 		throw std::runtime_error("CreateBAI: unsupported schema version: " + std::to_string(version));
 
