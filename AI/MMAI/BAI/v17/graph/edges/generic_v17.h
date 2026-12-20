@@ -74,11 +74,12 @@ GENERIC_EDGE_ELEMENT(Action, By, Unit);
 GENERIC_EDGE_ELEMENT(Unit, Has, Action);
 GENERIC_EDGE_ELEMENT(Action, Blocks, Unit);
 GENERIC_EDGE_ELEMENT(Unit, BlockedBy, Action);
-GENERIC_EDGE_ELEMENT(Hex, Stops, Unit);
-GENERIC_EDGE_ELEMENT(Unit, IsStoppedBy, Hex);
+
 GENERIC_EDGE_ELEMENT(Unit, BecomesMeleeThreatAfter, Action);
 GENERIC_EDGE_ELEMENT(Unit, BecomesMeleeTargetAfter, Action);
 GENERIC_EDGE_ELEMENT(Hex, BecomesMeleeTargetAfter, Action);
+
+#undef GENERIC_EDGE_ELEMENT
 
 static_assert(static_cast<int>(S17::Graph::ElementType::_count) == 39);
 

@@ -30,16 +30,26 @@ class Hex_Damages_Unit : public detail::Hex_Damages_Unit_Base
 {
 public:
 	static std::shared_ptr<const Hex_Damages_Unit>
-	Create(const std::shared_ptr<const Nodes::Hex> & srcNode, const std::shared_ptr<const Nodes::Unit> & dstNode, double dmgRel)
+	Create(const std::shared_ptr<const Nodes::Hex> & srcNode, const std::shared_ptr<const Nodes::Unit> & dstNode, double dmgRel, bool visible)
 	{
-		return std::make_shared<const Hex_Damages_Unit>(srcNode, dstNode, dmgRel);
+		return std::make_shared<const Hex_Damages_Unit>(srcNode, dstNode, dmgRel, visible);
 	}
 
-	Hex_Damages_Unit(const std::shared_ptr<const Nodes::Hex> & srcNode, const std::shared_ptr<const Nodes::Unit> & dstNode, double dmgRel)
+	Hex_Damages_Unit(const std::shared_ptr<const Nodes::Hex> & srcNode, const std::shared_ptr<const Nodes::Unit> & dstNode, double dmgRel, bool visible)
 		: detail::Hex_Damages_Unit_Base(srcNode, dstNode)
 	{
 		setattr(A::DMG_REL, permille(dmgRel, 1));
-		static_assert(static_cast<size_t>(A::_count) == 1, "whistleblower in case attributes change");
+		setattr(A::IS_VISIBLE, visible);
+		static_assert(static_cast<size_t>(A::_count) == 2, "whistleblower in case attributes change");
 	}
+
+	std::string name() const override
+	{
+		std::stringstream ss;
+		ss << detail::Hex_Damages_Unit_Traits::name << "(DMG_REL=" << attr(A::DMG_REL) << ", IS_VISIBLE=" << attr(A::IS_VISIBLE) << ")"
+		   << "[" << srcNode->name() << " -> " << dstNode->name() << "]";
+		return ss.str();
+	}
+
 };
 }

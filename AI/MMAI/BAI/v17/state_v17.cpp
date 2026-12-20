@@ -14,8 +14,10 @@
 #include "BAI/v17/graph/edges/action_ends_at_hex_v17.h"
 #include "BAI/v17/graph/edges/generic_v17.h"
 #include "BAI/v17/graph/edges/hex_adjacent_hex_v17.h"
+#include "BAI/v17/graph/edges/hex_damages_unit_v17.h"
 #include "BAI/v17/graph/edges/hex_is_end_of_action_v17.h"
 #include "BAI/v17/graph/edges/unit_acts_before_unit_v17.h"
+#include "BAI/v17/graph/edges/unit_is_damaged_by_hex_v17.h"
 #include "BAI/v17/graph/edges/unit_is_meleed_by_action_v17.h"
 #include "BAI/v17/graph/edges/unit_is_shot_by_action_v17.h"
 #include "BAI/v17/graph/edges/unit_melee_dmg_unit_v17.h"
@@ -26,18 +28,22 @@
 #include "BAI/v17/graph/nodes/unit_v17.h"
 #include "battle/BattleHex.h"
 #include "battle/BattleSide.h"
+#include "battle/CObstacleInstance.h"
 #include "battle/CPlayerBattleCallback.h"
 #include "battle/CUnitState.h"
 #include "bonuses/BonusEnum.h"
 #include "bonuses/BonusParameters.h" // IWYU pragma: keep (needed for bonus->parameters)
 #include "common.h"
 #include "entities/building/TownFortifications.h"
+#include "mapObjects/CGHeroInstance.h"
 #include "networkPacks/PacksForClientBattle.h"
 
 #include "schema/v17/types.h"
 #include "spells/CSpellHandler.h"
 #include "spells/ISpellMechanics.h"
+#include "spells/ObstacleCasterProxy.h"
 #include "spells/ProxyCaster.h"
+#include "spells/effects/Effect.h"
 
 namespace MMAI::BAI::V17
 {
@@ -840,12 +846,17 @@ namespace
 	{
 		G.setFlag(ET::NODE_GLOBAL);
 
+		double towerDamage = 0;
+		for(const auto * tower : battle.battleGetUnitsIf([](const battle::Unit * unit) { return unit->isTurret() && unit->alive() && !unit->isGhost(); }))
+			towerDamage += (tower->getMinDamage(true) + static_cast<double>(tower->getMaxDamage(true))) * tower->getCount() / 2;
+
 		G.add(
 			N::Global::Create(
 				{.res = result,
 				 .round = round,
 				 .value = stats.totalValue,
 				 .hp = stats.totalHp,
+				 .towerDamage = towerDamage,
 				 .towers = GetSiegeTowers(battle),
 				 .corpses = GetSiegeCorpses(battle)}
 			)
@@ -901,7 +912,6 @@ namespace
 
 	void AddUnitNodes(Graph::Graph & G, const CPlayerBattleCallback & battle, const CStack * acstack, const State::GlobalStats & stats)
 	{
-		G.getFlags().require(ET::NODE_HEX);
 		G.setFlag(ET::NODE_UNIT);
 
 		for(auto & stack : battle.battleGetStacks())
@@ -927,39 +937,150 @@ namespace
 		}
 	}
 
+	int64_t EstimateObstacleDamage(const CPlayerBattleCallback & battle, const CObstacleInstance & obstacle, const CStack & stack)
+	{
+		const auto * spellObstacle = dynamic_cast<const SpellCreatedObstacle *>(&obstacle);
+		const auto trigger = obstacle.getTrigger();
+		if(!spellObstacle || !trigger.hasValue())
+			return 0;
+
+		const auto * spell = trigger.toSpell();
+		if(!spell || !spell->isDamage())
+			return 0;
+
+		const auto side = stack.unitSide();
+		// The server only casts hidden obstacle triggers for units that cannot see the obstacle.
+		if(spellObstacle->hidden && battle.battleIsObstacleVisibleForSide(obstacle, side))
+			return 0;
+
+		const bool neutral = spellObstacle->casterSide != BattleSide::ATTACKER && spellObstacle->casterSide != BattleSide::DEFENDER;
+		const auto casterSide = neutral ? battle.otherSide(side) : spellObstacle->casterSide;
+		const auto perspective = battle.battleGetMySide();
+		const bool knowsCasterSide = perspective == BattleSide::ALL_KNOWING || perspective == casterSide;
+		const auto * hero = !neutral && knowsCasterSide ? battle.battleGetFightingHero(casterSide) : nullptr;
+		const spells::ObstacleCasterProxy caster(battle.sideToPlayer(casterSide), hero, *spellObstacle);
+		const spells::BattleCast cast(&battle, &caster, spells::Mode::PASSIVE, spell);
+		const std::unique_ptr<spells::Mechanics> mechanics(spell->battleMechanics(&cast));
+		const spells::Target aim{spells::Destination(&stack)};
+		// Cast validation requires access to the caster's side; effect target filters do not.
+		if(!mechanics || (knowsCasterSide && !mechanics->canBeCastAt(aim)))
+			return 0;
+
+		const auto spellTarget = mechanics->canonicalizeTarget(aim);
+		int64_t hpDelta = 0;
+		mechanics->forEachEffect([&](const spells::effects::Effect & effect)
+		{
+			if(!effect.indirect)
+			{
+				const auto targets = effect.filterTarget(mechanics.get(), effect.transformTarget(mechanics.get(), aim, spellTarget));
+				if(vstd::contains_if(targets, [&](const auto & target) { return target.unitValue == &stack; }))
+					hpDelta += effect.getHealthChange(mechanics.get(), aim).hpDelta;
+			}
+			return false;
+		});
+		return std::max<int64_t>(0, -hpDelta);
+	}
+
+	using HexObstacles = std::array<std::vector<std::shared_ptr<const CObstacleInstance>>, 165>;
+
+	HexObstacles CollectHexObstacles(const CPlayerBattleCallback & battle)
+	{
+		HexObstacles obstaclesByHex;
+		for(const auto & obstacle : battle.battleGetAllObstacles())
+			for(const auto & bh : obstacle->getAffectedTiles())
+				if(bh.isAvailable())
+					obstaclesByHex.at(N::Hex::CalcId(bh)).push_back(obstacle);
+		return obstaclesByHex;
+	}
+
 	void AddHexNodes(Graph::Graph & G, const CPlayerBattleCallback & battle, const CStack * acstack)
 	{
 		G.setFlag(ET::NODE_HEX);
 
-		auto hexobstacles = std::array<std::vector<std::shared_ptr<const CObstacleInstance>>, 165>{};
-
-		for(const auto & obstacle : battle.battleGetAllObstacles())
-			for(const auto & bh : obstacle->getAffectedTiles())
-				if(bh.isAvailable())
-					hexobstacles.at(N::Hex::CalcId(bh)).push_back(obstacle);
-
-		auto gatestate = battle.battleGetGateState();
-		bool isGateOpen = battle.battleGetFortifications().wallsHealth > 0 && (gatestate == EGateState::OPENED || gatestate == EGateState::DESTROYED);
+		const bool isSiege = battle.battleGetFortifications().wallsHealth > 0;
 
 		for(int y = 0; y < 11; ++y)
 		{
 			for(int x = 0; x < 15; ++x)
 			{
-				auto i = (y * 15) + x;
 				auto bh = BattleHex(static_cast<int16_t>(x + 1), static_cast<int16_t>(y));
 				ASSERT(bh.isAvailable(), "invalid bhex");
+				G.add(N::Hex::Create({
+					.bhex = bh,
+					.accessibility = G.getAccessibility().at(bh.toInt()),
+					.side = acstack ? acstack->unitSide() : BattleSide::LEFT_SIDE,
+					.wallHP = GetWallHP(battle, bh),
+					.isSiege = isSiege,
+				}));
+			}
+		}
+	}
 
-				G.add(
-					N::Hex::Create({
-						.bhex = bh,
-						.accessibility = G.getAccessibility().at(bh.toInt()),
-						.side = acstack ? acstack->unitSide() : BattleSide::LEFT_SIDE,
-						.obstacles = hexobstacles.at(i),
-						.wallHP = GetWallHP(battle, bh),
-						.isGateOpen = isGateOpen,
-						.isSiege = (battle.battleGetFortifications().wallsHealth > 0),
-					})
-				);
+	void AddEdges_Hex_StopsOrDamages_Unit(Graph::Graph & G, const CPlayerBattleCallback & battle, const HexObstacles & obstaclesByHex)
+	{
+		G.getFlags().require(ET::NODE_HEX);
+		G.getFlags().require(ET::NODE_UNIT);
+		G.setFlag(ET::EDGE_HEX_STOPS_UNIT);
+		G.setFlag(ET::EDGE_UNIT_IS_STOPPED_BY_HEX);
+		G.setFlag(ET::EDGE_HEX_DAMAGES_UNIT);
+		G.setFlag(ET::EDGE_UNIT_IS_DAMAGED_BY_HEX);
+
+		const bool gatePassable = battle.battleIsGatePassable();
+		const auto & units = G.getAll<N::Unit>();
+		for(const auto & hex : G.getAll<N::Hex>())
+		{
+			const auto & obstacles = obstaclesByHex.at(hex->id);
+			if(obstacles.empty())
+				continue;
+
+			const bool ignoreMoat = gatePassable && hex->bhex == BattleHex::GATE_BRIDGE;
+
+			for(const auto & unit : units)
+			{
+				const auto & stack = unit->cstack;
+				const auto hp = stack.getAvailableHealth();
+				if(hp <= 0 || stack.isTurret() || !stack.getPosition().isValid())
+					continue;
+
+				bool stops = false;
+				bool stopVisible = true;
+				bool damageVisible = true;
+				int64_t damage = 0;
+				for(const auto & obstacle : obstacles)
+				{
+					if(ignoreMoat && obstacle->obstacleType == CObstacleInstance::MOAT)
+						continue;
+
+					const bool stopsUnit = !unit->isFlying && obstacle->stopsMovement();
+					const auto obstacleDamage = EstimateObstacleDamage(battle, *obstacle, stack);
+					if(!stopsUnit && obstacleDamage == 0)
+						continue;
+
+					const bool visible = battle.battleIsObstacleVisibleForSide(*obstacle, stack.unitSide());
+					if(stopsUnit)
+					{
+						stops = true;
+						stopVisible &= visible;
+					}
+					if(obstacleDamage > 0)
+					{
+						damage += obstacleDamage;
+						damageVisible &= visible;
+					}
+				}
+
+				if(stops)
+				{
+					G.add(E::Hex_Stops_Unit::Create(hex, unit, stopVisible));
+					G.add(E::Unit_IsStoppedBy_Hex::Create(unit, hex, stopVisible));
+				}
+
+				if(damage <= 0)
+					continue;
+
+				const auto dmgRel = static_cast<double>(std::min(damage, hp)) / hp;
+				G.add(E::Hex_Damages_Unit::Create(hex, unit, dmgRel, damageVisible));
+				G.add(E::Unit_IsDamagedBy_Hex::Create(unit, hex, dmgRel, damageVisible));
 			}
 		}
 	}
@@ -1312,54 +1433,65 @@ namespace
 		}
 	}
 
-	// MMAI does not know HOW MUCH DMG the moat does => tends to suicide in it if army is weak
 	// Disallow the action if moat damage exceeds the configured percentage of the stack's HP.
 	bool CheckMoatfixTrigger(const Graph::Graph & G, const UnitPtr & unit, const HexPtr & hex, const CPlayerBattleCallback & battle, bool isWideMoat)
 	{
 		const auto & stack = unit->cstack;
 
+		int triggerPercent = MMAIMoatfixTrigger();
+		if (triggerPercent == 0)
+			return false;
+
 		// Trigger only for primary stack, and when not defending (defend must *always* be allowed)
 		if(!unit->isActive || hex->bhex == stack.getPosition())
 			return false;
 
-		auto trapattr = stack.unitSide() == BattleSide::LEFT_SIDE ? N::Hex::A::IS_DAMAGING_L : N::Hex::A::IS_DAMAGING_R;
-		bool willTrapFront = hex->attr(trapattr);
-		auto willTrapRear = [&G, &stack, &hex, &trapattr]
+		const auto findDamagingMoat = [&](const HexPtr & candidate) -> std::shared_ptr<const CObstacleInstance>
 		{
-			return stack.doubleWide() && stack.occupiedHex(hex->bhex) != stack.getPosition() // stack moving 1 hex forward ("half-exit" case)
-				&& G.getByExtraIndex<N::Hex>(stack.occupiedHex(hex->bhex).toInt())->attr(trapattr);
-		};
+			if(!G.getEdgeBySrcDst<E::Hex_Damages_Unit>(candidate, unit, false))
+				return {};
 
-		if(!willTrapFront && !willTrapRear())
-			return false;
-
-		const auto moatHex = willTrapFront ? hex->bhex : stack.occupiedHex(hex->bhex);
-		const auto obstacles = battle.battleGetAllObstaclesOnPos(moatHex, false);
-
-		const auto moat = std::ranges::find_if(
-			obstacles,
-			[](const auto & obstacle)
+			const auto obstacles = battle.battleGetAllObstaclesOnPos(candidate->bhex, false);
+			const auto moat = std::ranges::find_if(obstacles, [&](const auto & obstacle)
 			{
 				if(obstacle->obstacleType == CObstacleInstance::MOAT)
-					return true;
+				{
+					if(candidate->bhex == BattleHex::GATE_BRIDGE && battle.battleIsGatePassable())
+						return false;
+				}
+				else
+				{
+					if(obstacle->obstacleType != CObstacleInstance::SPELL_CREATED)
+						return false;
 
-				if(obstacle->obstacleType != CObstacleInstance::SPELL_CREATED)
-					return false;
+					const auto * spell = SpellID(obstacle->ID).toSpell();
+					if(!spell || spell->identifier != "towerMoat")
+						return false;
+				}
+				return EstimateObstacleDamage(battle, *obstacle, stack) > 0;
+			});
+			return moat != obstacles.end() ? *moat : nullptr;
+		};
 
-				const auto * spell = SpellID(obstacle->ID).toSpell();
-				return spell != nullptr && spell->identifier == "towerMoat";
+		auto moatHex = hex->bhex;
+		auto moat = findDamagingMoat(hex);
+		if(!moat && stack.doubleWide())
+		{
+			const auto rear = stack.occupiedHex(hex->bhex);
+			if(rear.isAvailable() && rear != stack.getPosition())
+			{
+				moatHex = rear;
+				moat = findDamagingMoat(G.getByExtraIndex<N::Hex>(rear.toInt()));
 			}
-		);
-
-		if(moat == obstacles.end())
+		}
+		if(!moat)
 			return false;
 
-		const auto * spellObstacle = dynamic_cast<const SpellCreatedObstacle *>(moat->get());
+		const auto * spellObstacle = dynamic_cast<const SpellCreatedObstacle *>(moat.get());
 		ASSERT(spellObstacle, "Moat is expected to be a SpellCreatedObstacle");
 
 		const auto dmg = spellObstacle->minimalDamage;
 		const auto hp = stack.getAvailableHealth();
-		int triggerPercent = MMAIMoatfixTrigger();
 
 		// If a destroyed wall is one or two rightward steps away, the stack has a good reason to enter the moat.
 		auto destroyedWallPartToRight = [&battle, isWideMoat](const BattleHex & moatHex)
@@ -1456,9 +1588,6 @@ namespace
 
 				if(CheckMoatfixTrigger(G, unit, hex, battle, isWideMoat))
 					continue;
-
-				// NOTE: similarly to the moat, MMAI does not know the dmg of the arrow towers
-				// I can't think of any runtime fix, will have to address it in the next MMAI version.
 
 				auto stackhexes = std::vector<HexPtr>{};
 				for(const auto & stackbhex : stack.getHexes(hex->bhex))
@@ -2082,11 +2211,11 @@ namespace
 		//            . . ~ . . .      . . ~ . . .      . ~ . . . .
 		//                                  ^ damage       ^ NO damage
 		//
-		const bool moatPreventsAttack =
-			!unit->isFlying && hex->bhex != stack.getPosition()
-			&& (hex->attr(N::Hex::A::IS_STOPPING) || (rhex && rhex->attr(N::Hex::A::IS_STOPPING) && rhex->bhex != stack.getPosition()));
+		const bool obstaclePreventsAttack = hex->bhex != stack.getPosition()
+			&& (G.getEdgeBySrcDst<E::Hex_Stops_Unit>(hex, unit, false)
+				|| (rhex && rhex->bhex != stack.getPosition() && G.getEdgeBySrcDst<E::Hex_Stops_Unit>(rhex, unit, false)));
 
-		if(moatPreventsAttack)
+		if(obstaclePreventsAttack)
 			return;
 
 		// A wide adjacent unit may have already been inserted
@@ -2444,6 +2573,8 @@ void State::onActiveStack(const CStack * acstack, int round, S17::CombatResult r
 	AddPlayerNodes(*G, battle, startStats, lastStats, stats, logdata);
 	AddHexNodes(*G, battle, acstack);
 	AddUnitNodes(*G, battle, acstack, stats);
+
+	AddEdges_Hex_StopsOrDamages_Unit(*G, battle, CollectHexObstacles(battle));
 
 	AddEdges_Global_To_PlayerUnitHex(*G, battle);
 	AddEdges_Player_Owns_Unit(*G, battle);

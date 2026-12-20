@@ -28,7 +28,6 @@
 #include "constants/Enumerations.h"
 #include "entities/building/TownFortifications.h"
 #include "schema/base.h"
-#include "spells/CSpell.h"
 #include "vcmi/spells/Caster.h"
 
 #include "AI/MMAI/common.h"
@@ -155,52 +154,10 @@ namespace
 					 : expect(have == want, "%s: have: %d, want: %d (%s)", attrname, have, want, desc.c_str());
 	};
 
-	bool ObstacleAffectsHex(const CObstacleInstance & obstacle, const BattleHex & hex)
-	{
-		return obstacle.getAffectedTiles().contains(hex);
-	}
-
-	bool HexHasStoppingObstacle(const IBattleInfo::ObstacleCList & obstacles, const BattleHex & hex)
-	{
-		for(const auto & obstacle : obstacles)
-			if(ObstacleAffectsHex(*obstacle, hex) && obstacle->stopsMovement())
-				return true;
-		return false;
-	}
-
-	bool ObstacleDamagesSide(const CObstacleInstance & obstacle, const BattleHex & hex, const CPlayerBattleCallback & battle, BattleSide side)
-	{
-		if(obstacle.obstacleType == CObstacleInstance::MOAT)
-			return hex != BattleHex::GATE_BRIDGE || !battle.battleIsGatePassable();
-
-		if(obstacle.obstacleType != CObstacleInstance::SPELL_CREATED || !obstacle.triggersEffects())
-			return false;
-
-		const auto * spell = SpellID(obstacle.ID).toSpell();
-		if(spell == nullptr)
-			return false;
-		if(spell->identifier == "fireWall")
-			return true;
-		if(spell->identifier != "landMine" && spell->identifier != "towerMoat")
-			return false;
-
-		const auto * spellObstacle = dynamic_cast<const SpellCreatedObstacle *>(&obstacle);
-		ASSERT(spellObstacle, "Expected spell-created damaging obstacle");
-		return spellObstacle->casterSide != side;
-	}
-
-	bool HexHasDamagingObstacle(const IBattleInfo::ObstacleCList & obstacles, const BattleHex & hex, const CPlayerBattleCallback & battle, BattleSide side)
-	{
-		for(const auto & obstacle : obstacles)
-			if(ObstacleAffectsHex(*obstacle, hex) && ObstacleDamagesSide(*obstacle, hex, battle, side))
-				return true;
-		return false;
-	}
-
 	bool HexHasBlockingObstacle(const IBattleInfo::ObstacleCList & obstacles, const BattleHex & hex)
 	{
 		for(const auto & obstacle : obstacles)
-			if(ObstacleAffectsHex(*obstacle, hex) && obstacle->blocksTiles())
+			if(obstacle->getAffectedTiles().contains(hex) && obstacle->blocksTiles())
 				return true;
 		return false;
 	}
@@ -247,10 +204,15 @@ namespace
 					}
 					break;
 				case A::BATTLE_ROUND:
-					// XXX: technically, the first round for MMAI may not be the 1st VCMI round
-					// With GUI, when "auto-play" is pressed, MMAI perceives starts from round 0
+					// XXX: The first round for MMAI may not be the 1st VCMI round
+					// With GUI, when "auto-play" is pressed, MMAI always sees at the start round 0
 					// In headless mode it's unlikely: all MMAI units must be blinded for the 1st round
-					vassert(v, ctx.battle.battleGetRound(), "GLOBAL.BATTLE_ROUND");
+					// vassert(v, ctx.battle.battleGetRound(), "GLOBAL.BATTLE_ROUND");
+					break;
+				case A::TOWER_DAMAGE_REL:
+					expect(v >= 0, "GLOBAL.TOWER_DAMAGE_REL: negative damage");
+					if(!haswall(EWallPart::UPPER_TOWER) && !haswall(EWallPart::KEEP) && !haswall(EWallPart::BOTTOM_TOWER))
+						vassert(v, 0, "GLOBAL.TOWER_DAMAGE_REL: no towers");
 					break;
 				case A::HAS_UPPER_TOWER:
 					vassert(v, haswall(EWallPart::UPPER_TOWER), "GLOBAL.HAS_UPPER_TOWER");
@@ -543,27 +505,7 @@ namespace
 						vassert(v, access == EAccessibility::ACCESSIBLE, "HEX.IS_PASSABLE", hex->name());
 						break;
 					}
-					case A::IS_STOPPING:
-					{
-						if(bhex == BattleHex::GATE_OUTER || bhex == BattleHex::GATE_INNER || bhex == BattleHex::GATE_BRIDGE)
-							break;
 
-						const bool stopping = HexHasStoppingObstacle(obstacles, bhex);
-						vassert(v, stopping, "HEX.IS_STOPPING: no obstacle stops movement", hex->name());
-						break;
-					}
-					case A::IS_DAMAGING_L:
-					{
-						const bool damaging = HexHasDamagingObstacle(obstacles, bhex, ctx.battle, BattleSide::LEFT_SIDE);
-						vassert(v, damaging, "HEX.IS_DAMAGING_L", hex->name());
-						break;
-					}
-					case A::IS_DAMAGING_R:
-					{
-						const bool damaging = HexHasDamagingObstacle(obstacles, bhex, ctx.battle, BattleSide::RIGHT_SIDE);
-						vassert(v, damaging, "HEX.IS_DAMAGING_R", hex->name());
-						break;
-					}
 					case A::IS_SIEGE_GATE:
 						ctx.hasFort
 							? vassert(v, bhex == BattleHex::GATE_OUTER || bhex == BattleHex::GATE_INNER, "HEX.IS_SIEGE_GATE: not a gate hex", hex->name())
@@ -795,6 +737,21 @@ namespace
 				!attackHexes.empty(),
 				"EDGE_UNIT_BLOCKED_BY_ACTION: actor will not block the unit: " + action->name() + " :: " + action->by->name() + "::" + edge->srcNode->name()
 			);
+		}
+	}
+
+	template<typename Edge, typename ReverseEdge>
+	void VerifyHazardEdgePairs(const Context & ctx)
+	{
+		for(const auto & edge : ctx.G.getAll<Edge>())
+		{
+			const auto reverse = ctx.G.getEdgeBySrcDst<ReverseEdge>(edge->dstNode, edge->srcNode, false);
+			if(!reverse)
+				throw std::runtime_error("Hazard edge has no corresponding reverse edge: " + edge->name());
+			const auto visible = edge->attr(Edge::A::IS_VISIBLE);
+			const auto reverseVisible = reverse->attr(ReverseEdge::A::IS_VISIBLE);
+			if(visible != reverseVisible)
+				vassert(visible, reverseVisible, "Hazard edge IS_VISIBLE mismatch", edge->name());
 		}
 	}
 
@@ -1144,9 +1101,16 @@ void Verify(const State * state) // NOLINT(readability-function-cognitive-comple
 				Verify_EDGE_UNIT_BLOCKED_BY_ACTION(ctx);
 				break;
 			case ET::EDGE_HEX_STOPS_UNIT:
+				VerifyHazardEdgePairs<E::Hex_Stops_Unit, E::Unit_IsStoppedBy_Hex>(ctx);
+				break;
 			case ET::EDGE_UNIT_IS_STOPPED_BY_HEX:
+				VerifyHazardEdgePairs<E::Unit_IsStoppedBy_Hex, E::Hex_Stops_Unit>(ctx);
+				break;
 			case ET::EDGE_HEX_DAMAGES_UNIT:
+				VerifyHazardEdgePairs<E::Hex_Damages_Unit, E::Unit_IsDamagedBy_Hex>(ctx);
+				break;
 			case ET::EDGE_UNIT_IS_DAMAGED_BY_HEX:
+				VerifyHazardEdgePairs<E::Unit_IsDamagedBy_Hex, E::Hex_Damages_Unit>(ctx);
 				break;
 			case ET::EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION:
 				Verify_EDGE_UNIT_BECOMES_MELEE_THREAT_AFTER_ACTION(ctx);

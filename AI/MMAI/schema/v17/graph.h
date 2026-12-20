@@ -40,6 +40,12 @@ enum class ElementType : uint8_t
 	EDGE_PLAYER_OWNS_UNIT,
 	EDGE_UNIT_OWNED_BY_PLAYER,
 
+	EDGE_HEX_STOPS_UNIT,
+	EDGE_UNIT_IS_STOPPED_BY_HEX,
+
+	EDGE_HEX_DAMAGES_UNIT,
+	EDGE_UNIT_IS_DAMAGED_BY_HEX,
+
 	EDGE_UNIT_OCCUPIES_HEX,
 	EDGE_HEX_OCCUPIED_BY_UNIT,
 
@@ -57,12 +63,6 @@ enum class ElementType : uint8_t
 
 	EDGE_ACTION_BLOCKS_UNIT,
 	EDGE_UNIT_BLOCKED_BY_ACTION,
-
-	EDGE_HEX_STOPS_UNIT,
-	EDGE_UNIT_IS_STOPPED_BY_HEX,
-
-	EDGE_HEX_DAMAGES_UNIT,
-	EDGE_UNIT_IS_DAMAGED_BY_HEX,
 
 	// XXX: the below were originally reversed
 	// However, these edges are quite dense (can be thousands)
@@ -129,6 +129,7 @@ namespace NodeAttributes
 	{
 		BATTLE_WINNER, //             0=left, 1=right (NA = battle not finished)
 		BATTLE_ROUND,
+		TOWER_DAMAGE_REL, // sum of surviving towers' mean shot damage / current battlefield HP
 		HAS_UPPER_TOWER,
 		HAS_MIDDLE_TOWER,
 		HAS_BOTTOM_TOWER,
@@ -202,9 +203,6 @@ namespace NodeAttributes
 		X_COORD,
 
 		IS_PASSABLE, //      empty/mine/firewall/gate(open)/gate(closed,defender), ...
-		IS_STOPPING, //      moat/quicksand
-		IS_DAMAGING_L, //    moat/mine/firewall
-		IS_DAMAGING_R, //    moat/mine/firewall
 		IS_SIEGE_GATE, //    the two gate hexes
 		IS_SIEGE_BRIDGE, //  the bridge hex
 		IS_OBSTACLE, //      permanent obstacles/indestructible walls/space between boats, ...
@@ -279,18 +277,30 @@ namespace EdgeAttributes
 	BLANK_ENUM_DEF(Action_Blocks_Unit);
 	BLANK_ENUM_DEF(Unit_BlockedBy_Action);
 
-	BLANK_ENUM_DEF(Hex_Stops_Unit);
-	BLANK_ENUM_DEF(Unit_IsStoppedBy_Hex);
+	// For each hex/unit pair, IS_VISIBLE means all obstacles contributing to the edge's effect are visible to the unit's side.
+	enum class Hex_Stops_Unit : uint8_t
+	{
+		IS_VISIBLE,
+		_count
+	};
+
+	enum class Unit_IsStoppedBy_Hex : uint8_t
+	{
+		IS_VISIBLE,
+		_count
+	};
 
 	enum class Hex_Damages_Unit : uint8_t
 	{
 		DMG_REL, // damage / unit's current HP
+		IS_VISIBLE,
 		_count
 	};
 
 	enum class Unit_IsDamagedBy_Hex : uint8_t
 	{
 		DMG_REL, // damage / unit's current HP
+		IS_VISIBLE,
 		_count
 	};
 

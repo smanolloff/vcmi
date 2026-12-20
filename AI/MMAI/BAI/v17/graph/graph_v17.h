@@ -26,9 +26,11 @@
 #include "BAI/v17/graph/edges/hex_adjacent_hex_v17.h"
 #include "BAI/v17/graph/edges/hex_damages_unit_v17.h"
 #include "BAI/v17/graph/edges/hex_is_end_of_action_v17.h"
+#include "BAI/v17/graph/edges/hex_stops_unit_v17.h"
 #include "BAI/v17/graph/edges/unit_acts_before_unit_v17.h"
 #include "BAI/v17/graph/edges/unit_becomes_shoot_threat_after_action_v17.h"
 #include "BAI/v17/graph/edges/unit_is_damaged_by_hex_v17.h"
+#include "BAI/v17/graph/edges/unit_is_stopped_by_hex_v17.h"
 #include "BAI/v17/graph/edges/unit_melee_dmg_unit_v17.h"
 #include "BAI/v17/graph/edges/unit_shoot_dmg_unit_v17.h"
 #include "BAI/v17/graph/node_store_v17.h"
@@ -77,6 +79,10 @@ namespace detail
 		EdgeStore<Edges::Unit_MeleeDmg_Unit>,
 		EdgeStore<Edges::Unit_ShootDmg_Unit>,
 		EdgeStore<Edges::Unit_Blocks_Unit>,
+		EdgeStore<Edges::Hex_Stops_Unit>,
+		EdgeStore<Edges::Unit_IsStoppedBy_Hex>,
+		EdgeStore<Edges::Hex_Damages_Unit>,
+		EdgeStore<Edges::Unit_IsDamagedBy_Hex>,
 		EdgeStore<Edges::Unit_Occupies_Hex>,
 		EdgeStore<Edges::Hex_OccupiedBy_Unit>,
 		EdgeStore<Edges::Action_By_Unit>,
@@ -85,10 +91,6 @@ namespace detail
 		EdgeStore<Edges::Hex_IsEndOf_Action>,
 		EdgeStore<Edges::Action_Blocks_Unit>,
 		EdgeStore<Edges::Unit_BlockedBy_Action>,
-		EdgeStore<Edges::Hex_Stops_Unit>,
-		EdgeStore<Edges::Unit_IsStoppedBy_Hex>,
-		EdgeStore<Edges::Hex_Damages_Unit>,
-		EdgeStore<Edges::Unit_IsDamagedBy_Hex>,
 		EdgeStore<Edges::Unit_BecomesMeleeThreatAfter_Action>,
 		EdgeStore<Edges::Unit_BecomesShootThreatAfter_Action>,
 		EdgeStore<Edges::Unit_IsMeleedBy_Action>,

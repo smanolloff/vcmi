@@ -15,7 +15,7 @@
 #include "BAI/v17/graph/nodes/base_v17.h"
 #include "battle/AccessibilityInfo.h"
 #include "battle/BattleHex.h"
-#include "battle/CObstacleInstance.h"
+#include "battle/BattleSide.h"
 #include "schema/v17/constants.h"
 #include "schema/v17/graph.h"
 #include "schema/v17/types.h"
@@ -49,9 +49,7 @@ public:
 		const BattleHex & bhex;
 		const EAccessibility accessibility;
 		const BattleSide side;
-		const std::vector<std::shared_ptr<const CObstacleInstance>> & obstacles;
 		const S17::WallHP wallHP;
-		const bool isGateOpen;
 		const bool isSiege;
 	};
 
@@ -73,11 +71,6 @@ public:
 
 	const BattleHex bhex;
 	const int id;
-
-private:
-	void setStateMask(EAccessibility accessibility, const std::vector<std::shared_ptr<const CObstacleInstance>> & obstacles, BattleSide side, bool isGateOpen);
-
-	void setMoatFlags(const CObstacleInstance * obstacle, bool isGateOpen, BattleSide side);
 };
 
 }

@@ -114,12 +114,14 @@ set(MMAI_FILES
   BAI/v17/graph/edges/hex_becomes_shoot_target_after_action_v17.h
   BAI/v17/graph/edges/hex_damages_unit_v17.h
   BAI/v17/graph/edges/hex_is_end_of_action_v17.h
+  BAI/v17/graph/edges/hex_stops_unit_v17.h
   BAI/v17/graph/edges/unit_acts_before_unit_v17.h
   BAI/v17/graph/edges/unit_becomes_shoot_target_after_action_v17.h
   BAI/v17/graph/edges/unit_becomes_shoot_threat_after_action_v17.h
   BAI/v17/graph/edges/unit_is_damaged_by_hex_v17.h
   BAI/v17/graph/edges/unit_is_meleed_by_action_v17.h
   BAI/v17/graph/edges/unit_is_shot_by_action_v17.h
+  BAI/v17/graph/edges/unit_is_stopped_by_hex_v17.h
   BAI/v17/graph/edges/unit_melee_dmg_unit_v17.cpp
   BAI/v17/graph/edges/unit_melee_dmg_unit_v17.h
   BAI/v17/graph/edges/unit_shoot_dmg_unit_v17.cpp

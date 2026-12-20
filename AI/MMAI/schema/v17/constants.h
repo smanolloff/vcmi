@@ -90,6 +90,7 @@ struct EncodingTraits<Graph::NodeAttributes::Global> : detail::EncodingTraitsBas
 		// which had n=2 => use LE to keep the dimensions unchanged.
 		E4(A::BATTLE_WINNER, X::CAT, EI(CombatResult::_count) - 1),
 		E4(A::BATTLE_ROUND, X::LIN, MAX_ROUNDS + 1),
+		E4(A::TOWER_DAMAGE_REL, X::LIN, 1000),
 		E4(A::HAS_UPPER_TOWER, X::RAW, 1),
 		E4(A::HAS_MIDDLE_TOWER, X::RAW, 1),
 		E4(A::HAS_BOTTOM_TOWER, X::RAW, 1),
@@ -169,9 +170,6 @@ struct EncodingTraits<Graph::NodeAttributes::Hex> : detail::EncodingTraitsBase<G
 		E4(A::Y_COORD, X::CAT, 10),
 		E4(A::X_COORD, X::CAT, 14),
 		E4(A::IS_PASSABLE, X::RAW, 1),
-		E4(A::IS_STOPPING, X::RAW, 1),
-		E4(A::IS_DAMAGING_L, X::RAW, 1),
-		E4(A::IS_DAMAGING_R, X::RAW, 1),
 		E4(A::IS_SIEGE_GATE, X::RAW, 1),
 		E4(A::IS_SIEGE_BRIDGE, X::RAW, 1),
 		E4(A::IS_OBSTACLE, X::RAW, 1),
@@ -290,8 +288,26 @@ GENERIC_EDGE_ENCODING_TRAITS(Action_By_Unit, EDGE_ACTION_BY_UNIT);
 GENERIC_EDGE_ENCODING_TRAITS(Unit_Has_Action, EDGE_UNIT_HAS_ACTION);
 GENERIC_EDGE_ENCODING_TRAITS(Action_Blocks_Unit, EDGE_ACTION_BLOCKS_UNIT);
 GENERIC_EDGE_ENCODING_TRAITS(Unit_BlockedBy_Action, EDGE_UNIT_BLOCKED_BY_ACTION);
-GENERIC_EDGE_ENCODING_TRAITS(Hex_Stops_Unit, EDGE_HEX_STOPS_UNIT);
-GENERIC_EDGE_ENCODING_TRAITS(Unit_IsStoppedBy_Hex, EDGE_UNIT_IS_STOPPED_BY_HEX);
+
+template<>
+struct EncodingTraits<Graph::EdgeAttributes::Hex_Stops_Unit> : detail::EncodingTraitsBase<Graph::EdgeAttributes::Hex_Stops_Unit>
+{
+	static constexpr auto element_type = Graph::ElementType::EDGE_HEX_STOPS_UNIT;
+	static constexpr std::string_view name = "Hex_Stops_Unit";
+	static constexpr encoding_type encoding = {
+		E4(A::IS_VISIBLE, X::RAW, 1),
+	};
+};
+
+template<>
+struct EncodingTraits<Graph::EdgeAttributes::Unit_IsStoppedBy_Hex> : detail::EncodingTraitsBase<Graph::EdgeAttributes::Unit_IsStoppedBy_Hex>
+{
+	static constexpr auto element_type = Graph::ElementType::EDGE_UNIT_IS_STOPPED_BY_HEX;
+	static constexpr std::string_view name = "Unit_IsStoppedBy_Hex";
+	static constexpr encoding_type encoding = {
+		E4(A::IS_VISIBLE, X::RAW, 1),
+	};
+};
 
 template<>
 struct EncodingTraits<Graph::EdgeAttributes::Hex_Damages_Unit> : detail::EncodingTraitsBase<Graph::EdgeAttributes::Hex_Damages_Unit>
@@ -300,6 +316,7 @@ struct EncodingTraits<Graph::EdgeAttributes::Hex_Damages_Unit> : detail::Encodin
 	static constexpr std::string_view name = "Hex_Damages_Unit";
 	static constexpr encoding_type encoding = {
 		E4(A::DMG_REL, X::LIN, 1000),
+		E4(A::IS_VISIBLE, X::RAW, 1),
 	};
 };
 
@@ -310,6 +327,7 @@ struct EncodingTraits<Graph::EdgeAttributes::Unit_IsDamagedBy_Hex> : detail::Enc
 	static constexpr std::string_view name = "Unit_IsDamagedBy_Hex";
 	static constexpr encoding_type encoding = {
 		E4(A::DMG_REL, X::LIN, 1000),
+		E4(A::IS_VISIBLE, X::RAW, 1),
 	};
 };
 

@@ -60,6 +60,7 @@ public:
 		const int round;
 		const int value;
 		const int hp;
+		const double towerDamage;
 		const TowerFlags towers;
 		const CorpseFlags corpses;
 	};

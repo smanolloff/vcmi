@@ -273,8 +273,36 @@ std::string Render(const State * state, const ActionPtr & action) // NOSONAR
 	// {unit -> hex}
 	auto seenunits = std::unordered_map<UnitPtr, HexPtr>{};
 
-	ASSERT(G->size<N::Hex>() == 165, "165 hexes expected");
-	for(int i = 0; i < 165; ++i)
+	constexpr int hexCount = 165;
+	ASSERT(G->size<N::Hex>() == hexCount, "165 hexes expected");
+
+	using HexStateMask = std::bitset<4>;
+	constexpr HexStateMask mpass = 1 << 0;
+	constexpr HexStateMask mstop = 1 << 1;
+	constexpr HexStateMask mdmgl = 1 << 2;
+	constexpr HexStateMask mdmgr = 1 << 3;
+	constexpr HexStateMask mdefault = 0;
+
+	std::array<HexStateMask, hexCount> hazards{};
+	for(const auto & edge : G->getAll<E::Hex_Stops_Unit>())
+		hazards.at(edge->srcNode->id) |= mstop;
+	for(const auto & edge : G->getAll<E::Hex_Damages_Unit>())
+	{
+		auto & mask = hazards.at(edge->srcNode->id);
+		switch(edge->dstNode->cstack.unitSide())
+		{
+			case BattleSide::LEFT_SIDE:
+				mask |= mdmgl;
+				break;
+			case BattleSide::RIGHT_SIDE:
+				mask |= mdmgr;
+				break;
+			default:
+				throw std::runtime_error("unexpected unit side");
+		}
+	}
+
+	for(int i = 0; i < hexCount; ++i)
 	{
 		const auto & hex = G->getById<N::Hex>(i);
 		const auto & unit = G->getOneEdgeSrcByDst<E::Unit_Occupies_Hex>(hex, false);
@@ -300,27 +328,14 @@ std::string Render(const State * state, const ActionPtr & action) // NOSONAR
 
 		addspace = true;
 
-		using HexStateMask = std::bitset<4>;
-
-		auto smask = HexStateMask();
-		if(hex->attr(N::Hex::A::IS_PASSABLE))
-			smask.set(0);
-		if(hex->attr(N::Hex::A::IS_STOPPING))
-			smask.set(1);
-		if(hex->attr(N::Hex::A::IS_DAMAGING_L))
-			smask.set(2);
-		if(hex->attr(N::Hex::A::IS_DAMAGING_R))
-			smask.set(3);
+		auto smask = hazards.at(hex->id);
+		if(hex->attr(HA::IS_PASSABLE))
+			smask |= mpass;
 
 		auto col = nocol;
 
 		// First put symbols based on hex state.
 		// If there's a stack on this hex, symbol will be overriden.
-		HexStateMask mpass = 1 << 0;
-		HexStateMask mstop = 1 << 1;
-		HexStateMask mdmgl = 1 << 2;
-		HexStateMask mdmgr = 1 << 3;
-		HexStateMask mdefault = 0;
 
 		std::vector<std::tuple<std::string, std::string, HexStateMask>> symbols{
 			{"⨻", bluecol, mpass | mstop | mdmgl},
