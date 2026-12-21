@@ -62,8 +62,7 @@ namespace {
     //      (may be outdated)
     int CalculateValue(const CCreature * cr)
     {
-        static constexpr double combatValueScale = 0.47;
-        auto res = static_cast<int>(std::lround(LIBRARY->creh->getCombatValue().getAIValue(cr) * combatValueScale));
+        auto res = static_cast<int>(std::lround(LIBRARY->creh->getCombatValue().getAIValue(cr)));
 
         if(IsMLVerbose())
             std::cout << "ML_VERBOSE: " << res << " " << cr->getId().toEntity(LIBRARY)->getJsonKey() << "\n";
