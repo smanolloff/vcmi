@@ -457,6 +457,7 @@ void BAI::_activeStack(const BattleID & bid, const CStack * astack)
 	auto action = state->G->getById<N::Action>(a);
 	ASSERT(action->isActive || resetting, "expected active action");
 
+#ifndef ENABLE_ML
 	// MMAI performs poorly when there is no chance to win or inflict any meaningful casualties
 	// (defends, or makes meaningless moves) => fallback to BattleAI when it looks like this is the case
 	if(v < fallbackValueThreshold && (action->actionType == S17::ActionType::DEFEND || action->actionType == S17::ActionType::MOVE))
@@ -466,6 +467,7 @@ void BAI::_activeStack(const BattleID & bid, const CStack * astack)
 		lastAction.reset();
 		return;
 	}
+#endif
 
 	lastAction = action;
 
