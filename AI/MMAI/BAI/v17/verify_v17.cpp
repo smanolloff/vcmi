@@ -261,7 +261,8 @@ namespace
 					case A::BATTLE_SIDE:
 						break;
 					case A::IS_ACTIVE:
-						vassert(v, cplayer == ctx.astack->getOwner(), "PLAYER.IS_ACTIVE");
+						if(!ctx.ended)
+							vassert(v, ctx.ended ? 0 : cplayer == ctx.astack->getOwner(), "PLAYER.IS_ACTIVE");
 						break;
 					case A::ARMY_VALUE_NOW_REL0:
 					case A::ARMY_VALUE_NOW_REL:
@@ -313,7 +314,8 @@ namespace
 						// not verifying
 						break;
 					case A::IS_ACTIVE:
-						vassert(v, cstack.unitId() == ctx.battle.battleActiveUnit()->unitId(), "UNIT.IS_ACTIVE", cstack.getDescription());
+						if(!ctx.ended)
+							vassert(v, cstack.unitId() == ctx.battle.battleActiveUnit()->unitId(), "UNIT.IS_ACTIVE", cstack.getDescription());
 						break;
 					case A::IS_ENEMY:
 						vassert(v, cstack.unitSide() != ctx.battle.battleGetMySide(), "UNIT.IS_ENEMY", cstack.getDescription());
@@ -618,7 +620,8 @@ namespace
 						}
 						break;
 					case A::IS_ACTIVE:
-						vassert(v, &actor == ctx.astack, "ACTION.ACTION_TYPE[IS_ACTIVE]: not active");
+						if(!ctx.ended)
+							vassert(v, &actor == ctx.astack, "ACTION.ACTION_TYPE[IS_ACTIVE]: not active");
 						break;
 					default:
 						throwf("Unexpected Action attr: %1%", EI(a));

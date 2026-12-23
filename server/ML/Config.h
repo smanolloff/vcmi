@@ -33,7 +33,8 @@ namespace ML {
             randomArmies = settings["server"]["ML"]["randomArmies"].Bool();
             randomArmyValueMin = settings["server"]["ML"]["randomArmyValueMin"].Integer();
             randomArmyValueMax = settings["server"]["ML"]["randomArmyValueMax"].Integer();
-            randomArmyTargetVar = settings["server"]["ML"]["randomArmyTargetVar"].Integer();
+            targetTol = settings["server"]["ML"]["targetTol"].Float();
+            targetJitter = settings["server"]["ML"]["targetJitter"].Float();
             leftTargetMod = settings["server"]["ML"]["leftTargetMod"].Float();
             rightTargetMod = settings["server"]["ML"]["rightTargetMod"].Float();
             leftUniformChance = settings["server"]["ML"]["leftUniformChance"].Integer();
@@ -71,7 +72,8 @@ namespace ML {
         bool randomArmies = false;
         int randomArmyValueMin = 0;
         int randomArmyValueMax = 0;
-        int randomArmyTargetVar = 0;
+        double targetTol = 0.0;
+        double targetJitter = 0.0;
         double leftTargetMod = 1.0;
         double rightTargetMod = 1.0;
         int leftUniformChance = 0;

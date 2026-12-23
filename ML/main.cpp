@@ -60,7 +60,8 @@ namespace ML {
         bool randomArmies = false;
         int randomArmyValueMin = 500;
         int randomArmyValueMax = 100000;
-        int randomArmyTargetVar = 30;
+        double targetTol = 0.3;
+        double targetJitter = 0.0;
         float leftTargetMod = 1.0f;
         float rightTargetMod = 1.0f;
         int leftUniformChance = 0;
@@ -138,8 +139,10 @@ namespace ML {
                 "Min total value for randomized armies (default 5000*)")
             ("random-army-value-max", po::value<int>()->value_name("<N>"),
                 "Max total value for randomized armies (default 1000000*)")
-            ("random-army-target-var", po::value<int>()->value_name("<N>"),
-                "Percent variance for meeting the target total value (default 30*)")
+            ("target-tol", po::value<double>()->value_name("<FLOAT>"),
+                "Allowed fractional deviation of army value from its target (0 to 1, default 0.3*)")
+            ("target-jitter", po::value<double>()->value_name("<FLOAT>"),
+                "Uniform +/- fractional adjustment to each army target, drawn independently after target modifiers (0 to less than 1, default 0*)")
             ("left-target-mod", po::value<float>()->value_name("<FLOAT>"),
                 "Multiplier for the left random army target value (default 1.0*)")
             ("right-target-mod", po::value<float>()->value_name("<FLOAT>"),
@@ -251,8 +254,11 @@ namespace ML {
         if (vm.count("random-army-value-max"))
             randomArmyValueMax = vm.at("random-army-value-max").as<int>();
 
-        if (vm.count("random-army-target-var"))
-            randomArmyTargetVar = vm.at("random-army-target-var").as<int>();
+        if (vm.count("target-tol"))
+            targetTol = vm.at("target-tol").as<double>();
+
+        if (vm.count("target-jitter"))
+            targetJitter = vm.at("target-jitter").as<double>();
 
         if (vm.count("left-target-mod"))
             leftTargetMod = vm.at("left-target-mod").as<float>();
@@ -393,7 +399,8 @@ namespace ML {
             .randomArmies=randomArmies,
             .randomArmyValueMin=randomArmyValueMin,
             .randomArmyValueMax=randomArmyValueMax,
-            .randomArmyTargetVar=randomArmyTargetVar,
+            .targetTol=targetTol,
+            .targetJitter=targetJitter,
             .leftTargetMod=leftTargetMod,
             .rightTargetMod=rightTargetMod,
             .leftUniformChance=leftUniformChance,

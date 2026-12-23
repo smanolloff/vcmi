@@ -67,7 +67,8 @@ namespace ML {
         const bool randomArmies;
         const int randomArmyValueMin;
         const int randomArmyValueMax;
-        const int randomArmyTargetVar;
+        const double targetTol;
+        const double targetJitter;
         const float leftTargetMod;
         const float rightTargetMod;
         const int leftUniformChance;

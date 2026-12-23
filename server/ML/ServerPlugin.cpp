@@ -568,18 +568,20 @@ void ServerPlugin::handleRandomArmies(
     if (!config.randomArmies)
         return;
 
-    if ((config.randomArmyValueMin < 500) || (config.randomArmyValueMax < config.randomArmyValueMin) || (config.randomArmyTargetVar < 0) || (config.randomArmyTargetVar > 100))
+    const double jitter = config.targetJitter;
+    const double tolerance = config.targetTol;
+    if(config.randomArmyValueMin < 500 || config.randomArmyValueMax < config.randomArmyValueMin
+        || !std::isfinite(tolerance) || tolerance < 0 || tolerance > 1
+        || !std::isfinite(jitter) || jitter < 0 || jitter >= 1)
         throw std::runtime_error("invalid randomArmy config given");
-
-    const auto validTargetModifier = [this](double modifier)
+    const auto validTargetModifier = [this, jitter, tolerance](double modifier)
     {
-        return std::isfinite(modifier)
-            && modifier > 0
-            && std::lround(config.randomArmyValueMin * modifier) >= 1
-            && config.randomArmyValueMax * modifier <= std::numeric_limits<int>::max();
+        return std::isfinite(modifier) && modifier > 0
+            && config.randomArmyValueMin * modifier * (1 - jitter) >= 0.5
+            && std::round(config.randomArmyValueMax * modifier * (1 + jitter)) * (1 + tolerance) <= std::numeric_limits<int>::max();
     };
     if(!validTargetModifier(config.leftTargetMod) || !validTargetModifier(config.rightTargetMod))
-        throw std::runtime_error("random army target modifiers must be positive, finite, and produce targets within integer range");
+        throw std::runtime_error("army targets must round to at least 1 and army values must fit in integer range after jitter and tolerance");
 
     if(allcreatures.empty())
         throw std::runtime_error("cannot generate random armies without valid creatures");
@@ -604,16 +606,21 @@ void ServerPlugin::handleRandomArmies(
         });
     };
 
-    auto var = static_cast<double>(config.randomArmyTargetVar) / 100;
+    const auto targetRange = [tolerance](int target)
+    {
+        return std::pair(
+            static_cast<int>(std::ceil(target * (1 - tolerance))),
+            static_cast<int>(std::floor(target * (1 + tolerance)))
+        );
+    };
 
-    auto generateArmyWithStackCount = [this, &divCeil, &var](
+    auto generateArmyWithStackCount = [this, &divCeil, &targetRange](
         int targetValue,
         const std::vector<CreatureID> & creaturePool,
         int desiredStackCount
     ) -> std::vector<GeneratedStack>
     {
-        const int minTotalValue = static_cast<int>(std::ceil(targetValue * (1 - var)));
-        const int maxTotalValue = static_cast<int>(std::floor(targetValue * (1 + var)));
+        const auto [minTotalValue, maxTotalValue] = targetRange(targetValue);
         const auto cheapestCreature = std::ranges::min_element(creaturePool, [this](const CreatureID & left, const CreatureID & right)
         {
             return creatureValues.at(left) < creatureValues.at(right);
@@ -708,10 +715,9 @@ void ServerPlugin::handleRandomArmies(
         throw std::runtime_error("failed to generate random army with the requested stack count");
     };
 
-    auto generateUniformArmy = [this, &divCeil, &var](int targetValue, const std::vector<CreatureID> & creaturePool, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
+    auto generateUniformArmy = [this, &divCeil, &targetRange](int targetValue, const std::vector<CreatureID> & creaturePool, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
     {
-        const int minTotalValue = static_cast<int>(std::ceil(targetValue * (1 - var)));
-        const int maxTotalValue = static_cast<int>(std::floor(targetValue * (1 + var)));
+        const auto [minTotalValue, maxTotalValue] = targetRange(targetValue);
 
         for(int attempt = 0; attempt < 1000; ++attempt)
         {
@@ -755,10 +761,9 @@ void ServerPlugin::handleRandomArmies(
         throw std::runtime_error("failed to generate uniform random army with the current randomArmy config");
     };
 
-    auto generateVipArmy = [this, &divCeil, &var, &totalArmyValue, &generateArmyWithStackCount](int targetValue, const std::vector<CreatureID> & creaturePool, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
+    auto generateVipArmy = [this, &divCeil, &targetRange, &totalArmyValue, &generateArmyWithStackCount](int targetValue, const std::vector<CreatureID> & creaturePool, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
     {
-        const int minTotalValue = static_cast<int>(std::ceil(targetValue * (1 - var)));
-        const int maxTotalValue = static_cast<int>(std::floor(targetValue * (1 + var)));
+        const auto [minTotalValue, maxTotalValue] = targetRange(targetValue);
         const auto allowed = [&creaturePool](const CreatureID & creatureId)
         {
             return std::ranges::find(creaturePool, creatureId) != creaturePool.end();
@@ -842,12 +847,11 @@ void ServerPlugin::handleRandomArmies(
         throw std::runtime_error("failed to generate VIP random army with the current randomArmy config");
     };
 
-    auto generateHarArmy = [this, &divCeil, &var](int targetValue, const std::vector<CreatureID> & creaturePool, int minimumPrimarySpeed, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
+    auto generateHarArmy = [this, &divCeil, &targetRange](int targetValue, const std::vector<CreatureID> & creaturePool, int minimumPrimarySpeed, int minStackCount, int maxStackCount) -> std::vector<GeneratedStack>
     {
         constexpr int HAR_MINIMUM_PRIMARY_SPEED = 7;
         const int requiredPrimarySpeed = std::max(minimumPrimarySpeed, HAR_MINIMUM_PRIMARY_SPEED);
-        const int minTotalValue = static_cast<int>(std::ceil(targetValue * (1 - var)));
-        const int maxTotalValue = static_cast<int>(std::floor(targetValue * (1 + var)));
+        const auto [minTotalValue, maxTotalValue] = targetRange(targetValue);
         std::vector<CreatureID> meleeCreatures;
         std::vector<CreatureID> primaryCreatures;
         for(const auto & creatureId : creaturePool)
@@ -930,22 +934,21 @@ void ServerPlugin::handleRandomArmies(
     };
 
     const int baseTarget = std::uniform_int_distribution<>(config.randomArmyValueMin, config.randomArmyValueMax)(rng);
-    const int leftTarget = static_cast<int>(std::lround(baseTarget * config.leftTargetMod));
-    const int rightTarget = static_cast<int>(std::lround(baseTarget * config.rightTargetMod));
+    const auto drawTarget = [this, baseTarget, jitter](double modifier)
+    {
+        const double jitterMultiplier = jitter == 0 ? 1.0 : std::uniform_real_distribution<>(1 - jitter, 1 + jitter)(rng);
+        return static_cast<int>(std::lround(baseTarget * modifier * jitterMultiplier));
+    };
+    const int leftTarget = drawTarget(config.leftTargetMod);
+    const int rightTarget = drawTarget(config.rightTargetMod);
     if(IsMLVerbose())
     {
-        const auto targetRange = [var](int target)
-        {
-            return std::pair(
-                static_cast<int>(std::ceil(target * (1 - var))),
-                static_cast<int>(std::floor(target * (1 + var)))
-            );
-        };
         const auto [leftMinimum, leftMaximum] = targetRange(leftTarget);
         const auto [rightMinimum, rightMaximum] = targetRange(rightTarget);
         std::cout
             << "Random army targets: configuredRange=[" << config.randomArmyValueMin << "," << config.randomArmyValueMax << "]"
-            << ", variance=" << config.randomArmyTargetVar << "%"
+            << ", tolerance=" << tolerance
+            << ", jitter=" << jitter
             << ", base=" << baseTarget
             << ", leftMod=" << config.leftTargetMod
             << ", leftTarget=" << leftTarget
@@ -996,7 +999,7 @@ void ServerPlugin::handleRandomArmies(
         return std::max(minimumSpeed(guards), minimumSpeed(shooters)) + 2;
     };
 
-    auto generateHarOpponentArmy = [this, &generateArmyForSide, var](int targetValue, const std::vector<CreatureID> & creaturePool, bool vip, bool uniform, int harPrimarySpeed, int minStackCount, int maxStackCount)
+    auto generateHarOpponentArmy = [this, &generateArmyForSide, &targetRange](int targetValue, const std::vector<CreatureID> & creaturePool, bool vip, bool uniform, int harPrimarySpeed, int minStackCount, int maxStackCount)
     {
         std::vector<CreatureID> slowerCreatures;
         std::ranges::copy_if(creaturePool, std::back_inserter(slowerCreatures), [harPrimarySpeed](const CreatureID & creatureId)
@@ -1025,7 +1028,8 @@ void ServerPlugin::handleRandomArmies(
                 << "\n  randomArmies=" << config.randomArmies
                 << "\n  randomArmyValueMin=" << config.randomArmyValueMin
                 << "\n  randomArmyValueMax=" << config.randomArmyValueMax
-                << "\n  randomArmyTargetVar=" << config.randomArmyTargetVar
+                << "\n  targetTol=" << config.targetTol
+                << "\n  targetJitter=" << config.targetJitter
                 << "\n  leftTargetMod=" << config.leftTargetMod
                 << "\n  rightTargetMod=" << config.rightTargetMod
                 << "\n  leftUniformChance=" << config.leftUniformChance
@@ -1045,8 +1049,7 @@ void ServerPlugin::handleRandomArmies(
                 << "\n  manaMax=" << config.manaMax
                 << "\n  randomPrimarySkills=" << config.randomPrimarySkills
                 << "\ninputs: targetValue=" << targetValue
-                << ", allowedValueRange=[" << static_cast<int>(std::ceil(targetValue * (1 - var)))
-                << "," << static_cast<int>(std::floor(targetValue * (1 + var))) << "]"
+                << ", allowedValueRange=[" << targetRange(targetValue).first << "," << targetRange(targetValue).second << "]"
                 << ", vip=" << vip
                 << ", uniform=" << uniform
                 << ", harPrimarySpeed=" << harPrimarySpeed

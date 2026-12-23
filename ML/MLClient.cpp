@@ -256,23 +256,28 @@ namespace ML {
 			exit(1);
 		}
 
-		if (a.randomArmyTargetVar < 0 || a.randomArmyTargetVar > 100) {
-			std::cerr << "Bad value for randomArmyTargetVar: expected an integer between 0 and 100, got: " << a.randomArmyTargetVar << "\n";
+		if (!std::isfinite(a.targetTol) || a.targetTol < 0 || a.targetTol > 1) {
+			std::cerr << "Bad value for targetTol: expected a fraction in [0, 1], got: " << a.targetTol << "\n";
 			exit(1);
 		}
 
-		if (!std::isfinite(a.leftTargetMod) || a.leftTargetMod <= 0 || std::lround(static_cast<double>(a.randomArmyValueMin) * a.leftTargetMod) < 1 || static_cast<double>(a.randomArmyValueMax) * a.leftTargetMod > std::numeric_limits<int>::max()) {
-			std::cerr << "Bad value for leftTargetMod: expected a positive finite multiplier producing a target within integer range, got: " << a.leftTargetMod << "\n";
+		if (!std::isfinite(a.targetJitter) || a.targetJitter < 0 || a.targetJitter >= 1) {
+			std::cerr << "Bad value for targetJitter: expected a fraction in [0, 1), got: " << a.targetJitter << "\n";
 			exit(1);
 		}
 
-		if (!std::isfinite(a.rightTargetMod) || a.rightTargetMod <= 0 || std::lround(static_cast<double>(a.randomArmyValueMin) * a.rightTargetMod) < 1 || static_cast<double>(a.randomArmyValueMax) * a.rightTargetMod > std::numeric_limits<int>::max()) {
-			std::cerr << "Bad value for rightTargetMod: expected a positive finite multiplier producing a target within integer range, got: " << a.rightTargetMod << "\n";
+		const auto validTargetModifier = [&](double modifier) {
+			return std::isfinite(modifier) && modifier > 0
+				&& a.randomArmyValueMin * modifier * (1 - a.targetJitter) >= 0.5
+				&& std::round(a.randomArmyValueMax * modifier * (1 + a.targetJitter)) * (1 + a.targetTol) <= std::numeric_limits<int>::max();
+		};
+		if (!validTargetModifier(a.leftTargetMod) || !validTargetModifier(a.rightTargetMod)) {
+			std::cerr << "Bad target modifier: army targets must round to at least 1 and army values must fit in integer range after jitter and tolerance\n";
 			exit(1);
 		}
 
-		if (!a.randomArmies && (a.leftTargetMod != 1.0f || a.rightTargetMod != 1.0f)) {
-			std::cerr << "Bad target modifier: --left-target-mod and --right-target-mod require --random-armies\n";
+		if (!a.randomArmies && (a.leftTargetMod != 1.0f || a.rightTargetMod != 1.0f || a.targetJitter != 0)) {
+			std::cerr << "Bad target modifier: --left-target-mod, --right-target-mod, and --target-jitter require --random-armies\n";
 			exit(1);
 		}
 
@@ -407,7 +412,8 @@ namespace ML {
 		Settings(settings.write({"server", "ML", "mirrorArmies"}))->Bool() = a.mirrorArmies;
 		Settings(settings.write({"server", "ML", "randomArmyValueMin"}))->Integer() = a.randomArmyValueMin;
 		Settings(settings.write({"server", "ML", "randomArmyValueMax"}))->Integer() = a.randomArmyValueMax;
-		Settings(settings.write({"server", "ML", "randomArmyTargetVar"}))->Integer() = a.randomArmyTargetVar;
+		Settings(settings.write({"server", "ML", "targetTol"}))->Float() = a.targetTol;
+		Settings(settings.write({"server", "ML", "targetJitter"}))->Float() = a.targetJitter;
 		Settings(settings.write({"server", "ML", "leftTargetMod"}))->Float() = a.leftTargetMod;
 		Settings(settings.write({"server", "ML", "rightTargetMod"}))->Float() = a.rightTargetMod;
 		Settings(settings.write({"server", "ML", "leftUniformChance"}))->Integer() = a.leftUniformChance;
