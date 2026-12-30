@@ -12,6 +12,7 @@
 
 #include "callback/CBattleGameInterface.h"
 #include "filesystem/Filesystem.h"
+
 #include <onnxruntime_c_api.h>
 
 #include "BAI/v13/BAI_v13.h"
@@ -36,14 +37,16 @@ namespace
 		 * Graph optimization causes < 30% speedup => not worth the risk, disable.
 		 *
 		 */
+		static const auto env = Ort::Env{ORT_LOGGING_LEVEL_WARNING, "vcmi"};
 		auto opts = Ort::SessionOptions();
 		opts.DisableMemPattern();
-		opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_DISABLE_ALL);
+		opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_BASIC);
 		opts.SetExecutionMode(ORT_SEQUENTIAL); // ORT_SEQUENTIAL = no inter-op parallelism
 		opts.SetInterOpNumThreads(1); // Inter-op threads matter in ORT_PARALLEL
 		opts.SetIntraOpNumThreads(4); // Parallelism inside kernels/operators
 
-		static const auto env = Ort::Env{ORT_LOGGING_LEVEL_WARNING, "vcmi"};
+		opts.AppendExecutionProvider("WebGPU");
+
 		const auto rpath = ResourcePath(path, EResType::AI_MODEL);
 		const auto * rhandler = CResourceHandler::get();
 		if(!rhandler->existsResource(rpath))
