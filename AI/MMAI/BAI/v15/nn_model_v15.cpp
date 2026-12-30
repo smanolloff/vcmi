@@ -575,7 +575,7 @@ NNModel::ModelResponse NNModel::runModel(const MMAI::Schema::IState * s)
 		return {.actionName = "RESET", .action = MMAI::Schema::ACTION_RESET, .confidence = -42, .value = -42};
 
 	auto inputs = prepareInputs(graph);
-	auto outputs = container->session->Run(Ort::RunOptions(), inputNames.data(), inputs.data(), inputs.size(), outputNames.data(), outputNames.size());
+	auto outputs = container->run(inputNames, inputs, outputNames);
 
 	if(outputs.size() != 4)
 		throwf("runModel: bad output size: want: 4, have: %d", outputs.size());

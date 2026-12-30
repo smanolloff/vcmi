@@ -15,6 +15,10 @@
 
 #include <onnxruntime_c_api.h>
 
+#include <atomic>
+#include <cstdlib>
+#include <filesystem>
+
 #include "BAI/v13/BAI_v13.h"
 #include "BAI/v13/nn_model_v13.h"
 #include "BAI/v15/BAI_v15.h"
@@ -46,6 +50,15 @@ namespace
 		opts.SetIntraOpNumThreads(4); // Parallelism inside kernels/operators
 
 		opts.AppendExecutionProvider("WebGPU");
+
+		if(const char * prefix = std::getenv("MMAI_ORT_PROFILE"); prefix && *prefix)
+		{
+			// ORT timestamps have second precision, so sessions need distinct prefixes.
+			static std::atomic<unsigned> nextProfileId{0};
+			const auto tracePrefix = std::string(prefix) + "-" + std::to_string(nextProfileId.fetch_add(1, std::memory_order_relaxed));
+			opts.EnableProfiling(std::filesystem::path(tracePrefix).c_str());
+			logAi->info("ORT profiling enabled for %s (trace prefix: %s)", path, tracePrefix);
+		}
 
 		const auto rpath = ResourcePath(path, EResType::AI_MODEL);
 		const auto * rhandler = CResourceHandler::get();
@@ -96,6 +109,28 @@ namespace
 		return std::make_shared<NNContainer>(path, std::move(session), std::move(meminfo), std::move(metadata), std::move(allocator), version);
 	}
 
+}
+
+std::vector<Ort::Value> NNContainer::run(const std::vector<const char *> & inputNames, const std::vector<Ort::Value> & inputs, const std::vector<const char *> & outputNames)
+{
+	// EndProfiling must not overlap a Run on the same session.
+	std::unique_lock lock(profileMutex, std::defer_lock);
+	if(profileRunsRemaining.load(std::memory_order_acquire) > 0)
+		lock.lock();
+
+	auto outputs = session->Run(Ort::RunOptions(), inputNames.data(), inputs.data(), inputs.size(), outputNames.data(), outputNames.size());
+	if(lock.owns_lock())
+	{
+		const int remaining = profileRunsRemaining.load(std::memory_order_relaxed);
+		if(remaining == 1)
+		{
+			const auto tracePath = session->EndProfilingAllocated(allocator);
+			logAi->info("ORT profile written to %s", tracePath.get());
+		}
+		if(remaining > 0)
+			profileRunsRemaining.store(remaining - 1, std::memory_order_release);
+	}
+	return outputs;
 }
 
 // Factory method for versioned derived NNModel (e.g. NNModel::V1)

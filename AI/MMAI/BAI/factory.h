@@ -16,6 +16,9 @@
 #include "schema/base.h"
 #include <onnxruntime_cxx_api.h>
 
+#include <atomic>
+#include <mutex>
+
 namespace MMAI::BAI
 {
 
@@ -39,6 +42,12 @@ struct NNContainer
 		: path(path), session(std::move(session)), meminfo(std::move(meminfo)), metadata(std::move(metadata)), allocator(allocator), version(version)
 	{
 	}
+
+	std::vector<Ort::Value> run(const std::vector<const char *> & inputNames, const std::vector<Ort::Value> & inputs, const std::vector<const char *> & outputNames);
+
+private:
+	std::atomic<int> profileRunsRemaining{session->GetProfilingStartTimeNs() != 0 ? 10 : 0};
+	std::mutex profileMutex;
 };
 
 // Factory method for versioned derived NNModel (e.g. BAI::V13::NNModel)

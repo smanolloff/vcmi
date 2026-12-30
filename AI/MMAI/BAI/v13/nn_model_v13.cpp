@@ -444,7 +444,7 @@ int NNModel::getAction(const MMAI::Schema::IState * s)
 	}
 
 	auto inputs = prepareInputsV13(s, sup);
-	auto outputs = container->session->Run(Ort::RunOptions(), inputNames.data(), inputs.data(), inputs.size(), outputNames.data(), outputNames.size());
+	auto outputs = container->run(inputNames, inputs, outputNames);
 
 	if(outputs.size() != 6)
 		throwf("getAction: bad output size: want: 6, have: %d", outputs.size());
